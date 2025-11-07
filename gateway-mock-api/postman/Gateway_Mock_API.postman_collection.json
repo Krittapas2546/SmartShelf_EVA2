@@ -1,0 +1,466 @@
+{
+	"info": {
+		"_postman_id": "12345678-1234-5678-9abc-123456789abc",
+		"name": "Gateway Mock API - SmartShelf",
+		"description": "Complete Gateway Mock API for SmartShelf with IP auto-detection and LMS command support",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"version": "2.0.0"
+	},
+	"item": [
+		{
+			"name": "🔸 Core APIs",
+			"item": [
+				{
+					"name": "Auto-detect Shelf ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{BASE_URL}}/ShelfName",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"ShelfName"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "LMS Command - Create Job (MAIN API)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"biz\": \"IS\",\n    \"lot_no\": \"ABC123DEF.01\",\n    \"level\": \"1\",\n    \"block\": \"1\", \n    \"place_flg\": \"1\",\n    \"tray_count\": \"5\",\n    \"trn_status\": \"1\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/lms/command",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"lms",
+								"command"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Complete Job",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type", 
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"job_id\": \"job_1\",\n    \"biz\": \"IS\",\n    \"lot_no\": \"ABC123DEF.01\",\n    \"level\": \"1\",\n    \"block\": \"1\",\n    \"place_flg\": \"1\",\n    \"trn_status\": \"1\",\n    \"tray_count\": \"5\",\n    \"status\": \"success\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/shelf/complete",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"shelf",
+								"complete"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Job Queue",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{BASE_URL}}/api/queue",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"api",
+								"queue"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "📐 Layout & State Management",
+			"item": [
+				{
+					"name": "Get Layout",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw", 
+							"raw": "{\n    \"update_flg\": \"0\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/IoTManagement/shelf/layout",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"IoTManagement",
+								"shelf",
+								"layout"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Layout", 
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"shelf_id\": \"SHELF001\",\n    \"update_flg\": \"1\",\n    \"slots\": {\n        \"L1-B1\": {\n            \"capacity\": 30,\n            \"active\": true\n        }\n    }\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/IoTManagement/shelf/layout",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"IoTManagement", 
+								"shelf",
+								"layout"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Shelf State",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"update_flg\": \"0\",\n    \"shelf_state\": []\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/IoTManagement/shelf/shelfItem",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"IoTManagement",
+								"shelf", 
+								"shelfItem"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Shelf State",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"shelf_id\": \"SHELF001\",\n    \"update_flg\": \"1\",\n    \"shelf_state\": [\n        {\n            \"level\": 1,\n            \"block\": 1,\n            \"lots\": [\n                {\n                    \"lot_no\": \"TEST123AB.99\",\n                    \"tray_count\": 10,\n                    \"biz\": \"IS\"\n                }\n            ]\n        }\n    ]\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/IoTManagement/shelf/shelfItem",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"IoTManagement",
+								"shelf",
+								"shelfItem" 
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "🔍 LMS & Position Check",
+			"item": [
+				{
+					"name": "LMS Check Correct Shelf",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"lot_no\": \"ABC123DEF.01\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/api/shelf/askCorrectShelf",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"api",
+								"shelf",
+								"askCorrectShelf"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Pending Jobs",
+					"request": {
+						"method": "GET", 
+						"header": [],
+						"url": {
+							"raw": "{{BASE_URL}}/IoTManagement/shelf/requestID?limit=20",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"IoTManagement",
+								"shelf",
+								"requestID"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "20"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "🗑️ Job Management",
+			"item": [
+				{
+					"name": "Create PLACE Job",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"biz\": \"IS\",\n    \"lot_no\": \"PLACE789XY.55\",\n    \"level\": \"1\",\n    \"block\": \"3\",\n    \"place_flg\": \"1\",\n    \"tray_count\": \"8\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/lms/command",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"lms",
+								"command"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create PICK Job",
+					"request": {
+						"method": "POST", 
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"biz\": \"IS\",\n    \"lot_no\": \"ABC123DEF.01\",\n    \"level\": \"1\",\n    \"block\": \"1\",\n    \"place_flg\": \"0\",\n    \"tray_count\": \"3\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/lms/command",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"lms",
+								"command"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Cancel Job (Clear Command)",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"lot_no\": \"ABC123DEF.01\",\n    \"level\": \"1\",\n    \"block\": \"1\",\n    \"biz\": \"IS\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/clearCommand",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"clearCommand"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "🛠️ Utility & Debug",
+			"item": [
+				{
+					"name": "Health Check",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{BASE_URL}}/health",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"health"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Debug - View All Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{BASE_URL}}/api/debug",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"api",
+								"debug"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Reset All Data",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/api/reset",
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"api",
+								"reset"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add Test Job",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"lot_no\": \"MANUAL123.88\",\n    \"level\": \"2\",\n    \"block\": \"2\",\n    \"place_flg\": \"1\",\n    \"tray_count\": \"7\",\n    \"biz\": \"IS\"\n}"
+						},
+						"url": {
+							"raw": "{{BASE_URL}}/api/add-job", 
+							"host": [
+								"{{BASE_URL}}"
+							],
+							"path": [
+								"api",
+								"add-job"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "BASE_URL",
+			"value": "http://localhost:3001",
+			"type": "string"
+		}
+	]
+}

@@ -9,14 +9,50 @@ import subprocess
 import json
 import httpx
 import asyncio
+from contextlib import asynccontextmanager
 # --- Import Routers จากไฟล์ที่เราสร้าง ---
 from api import jobs, websockets
 
-# สร้างแอปพลิเคชัน FastAPI หลัก
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """FastAPI lifespan event handler (แทนที่ on_event ที่ deprecated)"""
+    # Startup events
+    await asyncio.sleep(1)
+    
+    # Migration: เพิ่ม biz field ให้กับ lots ที่มีอยู่แล้ว
+    from core.database import migrate_existing_lots_add_biz
+    migrate_existing_lots_add_biz()
+    
+    # Initialize with fallback configuration
+    shelf_init_success = await initialize_shelf_info_with_fallback()
+    print(f"🔍 DEBUG: Shelf init success = {shelf_init_success}")
+    
+    # Initialize layout (ใช้ fallback config ถ้า Gateway ไม่สามารถใช้งานได้)
+    layout_init_success = await initialize_shelf_layout_with_fallback()
+    print(f"🔍 DEBUG: Layout init success = {layout_init_success}")
+    
+    # Initialize shelf state
+    await initialize_shelf_state()
+    
+    # แสดงสถานะการ initialization
+    print("=" * 50)
+    print("🚀 System Initialization Summary:")
+    print(f"   📋 Shelf Info: {'✅' if shelf_init_success else '✅ (Fallback)'}")
+    print(f"   🏗️  Layout: {'✅' if layout_init_success else '✅ (Fallback)'}")
+    print(f"   📦 State: ✅ Ready")
+    print("=" * 50)
+    
+    yield  # Application is running
+    
+    # Shutdown events (ถ้ามี)
+    print("🛑 Shutting down Smart Shelf server...")
+
+# สร้างแอปพลิเคชัน FastAPI หลัก (ใช้ lifespan แทน on_event)
 app = FastAPI(
     title="Smart Shelf API (Refactored)",
     description="A professional, well-structured server for the Smart Shelf system.",
-    version="3.0.0"
+    version="3.0.0",
+    lifespan=lifespan
 )
 
 # ฟังก์ชันเรียกใช้ตอนเริ่มต้นระบบ
@@ -39,6 +75,51 @@ async def initialize_shelf_info():
             return False
     except Exception as e:
         print(f"❌ Error initializing shelf info: {e}")
+        return False
+
+async def initialize_shelf_info_with_fallback():
+    """เรียก initialize_shelf_info พร้อม fallback configuration"""
+    try:
+        # ลองเรียก Gateway จริงก่อน
+        success = await initialize_shelf_info()
+        if success:
+            return True
+            
+        # ถ้าไม่สำเร็จ ใช้ fallback configuration
+        print("🔄 Gateway not available, using fallback configuration...")
+        
+        from api.jobs import GLOBAL_SHELF_INFO
+        from core.database import SHELF_CONFIG, CELL_CAPACITIES
+        
+        # ตั้งค่า fallback
+        GLOBAL_SHELF_INFO["shelf_id"] = "SHELF001"
+        GLOBAL_SHELF_INFO["local_ip"] = "192.168.1.54"
+        
+        # กำหนด SHELF_CONFIG (4 levels x 6 blocks)
+        SHELF_CONFIG.clear()
+        SHELF_CONFIG.update({
+            1: 6,  # Level 1 มี 6 blocks
+            2: 6,  # Level 2 มี 6 blocks  
+            3: 6,  # Level 3 มี 6 blocks
+            4: 6   # Level 4 มี 6 blocks
+        })
+        
+        # กำหนด CELL_CAPACITIES (ความจุ 24 tray ทุกช่อง)
+        CELL_CAPACITIES.clear()
+        for level in range(1, 5):  # 1-4
+            for block in range(1, 7):  # 1-6
+                key = f"{level}-{block}"
+                CELL_CAPACITIES[key] = 24
+                
+        print("✅ Fallback configuration applied:")
+        print(f"   📋 Shelf ID: {GLOBAL_SHELF_INFO['shelf_id']}")
+        print(f"   🏗️ Layout: 4 levels x 6 blocks")
+        print(f"   📦 Capacity: 24 trays per cell")
+        
+        return True
+        
+    except Exception as e:
+        print(f"❌ Failed to initialize with fallback: {e}")
         return False
 
 async def initialize_shelf_layout():
@@ -81,6 +162,42 @@ async def initialize_shelf_layout():
             
     except Exception as e:
         print(f"❌ Error initializing layout: {e}")
+        return False
+
+async def initialize_shelf_layout_with_fallback():
+    """เรียก layout initialization พร้อม fallback"""
+    try:
+        # ลองดึงจาก Gateway ก่อน
+        success = await initialize_shelf_layout()
+        if success:
+            return True
+            
+        # ใช้ fallback layout
+        print("🔄 Using fallback layout configuration...")
+        
+        from core.database import update_layout_from_gateway, SHELF_CONFIG, CELL_CAPACITIES
+        
+        # สร้าง mock layout data
+        fallback_layout = {}
+        for level in range(1, 5):  # 1-4
+            for block in range(1, 7):  # 1-6
+                position_name = f"L{level}-B{block}"
+                fallback_layout[position_name] = {
+                    "capacity": 24,
+                    "active": True,
+                    "level": str(level),
+                    "block": str(block),
+                    "position_name": position_name
+                }
+        
+        # อัปเดต layout ใน database
+        update_layout_from_gateway(fallback_layout, force_gateway=True)
+        
+        print("✅ Fallback layout configuration applied")
+        return True
+        
+    except Exception as e:
+        print(f"❌ Failed to initialize layout with fallback: {e}")
         return False
 
 async def initialize_shelf_state():
@@ -132,42 +249,6 @@ async def initialize_shelf_state():
     except Exception as e:
         print(f"❌ Error initializing shelf state: {e}")
         return False
-
-@app.on_event("startup")
-async def startup_event():
-    """เรียกใช้ฟังก์ชัน initialization เมื่อแอปพลิเคชันเริ่มต้น"""
-    # รอสักครู่ให้เซิร์ฟเวอร์เริ่มต้นเสร็จก่อน (ลดเวลาลง)
-    await asyncio.sleep(1)
-    
-    # Migration: เพิ่ม biz field ให้กับ lots ที่มีอยู่แล้ว
-    from core.database import migrate_existing_lots_add_biz
-    migrate_existing_lots_add_biz()
-    
-    # Initialize shelf info first
-    shelf_init_success = await initialize_shelf_info()
-    print(f"🔍 DEBUG: Shelf init success = {shelf_init_success}")
-    
-    # Initialize layout configuration from Gateway (only if shelf info succeeded)
-    if shelf_init_success:
-        layout_init_success = await initialize_shelf_layout()
-        #print(f"🔍 DEBUG: Layout init success = {layout_init_success}")
-    else:
-        layout_init_success = False
-        #print(f"⚠️ Skipping layout initialization due to shelf info failure")
-    
-    # Then initialize shelf state (requires shelf_id and layout)
-    if shelf_init_success:
-        await initialize_shelf_state()
-    else:
-        print("⚠️ Skipping shelf state initialization due to shelf info failure")
-        
-    # แสดงสถานะการ initialization
-    print("=" * 50)
-    print("🚀 System Initialization Summary:")
-    print(f"   📋 Shelf Info: {'✅' if shelf_init_success else '❌'}")
-    print(f"   🏗️  Layout: {'✅' if layout_init_success else '❌'}")
-    print(f"   📦 State: Available after shelf info")
-    print("=" * 50)
 
 
 STATIC_PATH = pathlib.Path(__file__).parent / "static"

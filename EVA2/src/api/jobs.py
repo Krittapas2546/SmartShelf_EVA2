@@ -28,7 +28,7 @@ except ImportError as e:
     BUTTON_READER_AVAILABLE = False
 
 # Gateway Configuration  
-GATEWAY_BASE_URL = "http://43.72.20.238:8000"  # Gateway server URL
+GATEWAY_BASE_URL = "http://localhost:3001"  # Gateway Mock API server URL
 
 # Global shelf information (filled during startup)
 GLOBAL_SHELF_INFO = {
