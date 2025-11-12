@@ -1020,34 +1020,31 @@ fetch('/api/led', {
 ```
 RFID-smart-shelf/
 ├── 📁 src/                          # Source code หลัก
-│   ├── 📄 main.py                   # 🚀 Entry point แอปพลิเคชัน
+│   ├── 📄 main.py                   # Entry point แอปพลิเคชัน
 │   │
-│   ├── 📁 api/                      # 🌐 API Layer
+│   ├── 📁 api/                      # API Layer
 │   │   ├── 📄 __init__.py
-│   │   ├── 📄 jobs.py               # 📋 Job management APIs
-│   │   └── 📄 websockets.py         # 📡 WebSocket endpoints
+│   │   ├── 📄 jobs.py               # Job management APIs
+│   │   └── 📄 websockets.py         # WebSocket endpoints
 │   │
-│   ├── 📁 core/                     # 🧠 Core Business Logic
+│   ├── 📁 core/                     # Core Business Logic
 │   │   ├── 📄 __init__.py
-│   │   ├── 📄 database.py           # 💾 In-memory database
-│   │   ├── 📄 models.py             # 🏗️ Pydantic data models
-│   │   ├── 📄 led_controller.py     # 💡 LED hardware control
-│   │   └── 📄 websocket_manager.py  # 🔗 WebSocket connections
+│   │   ├── 📄 database.py           # In-memory database
+│   │   ├── 📄 models.py             # Pydantic data models
+│   │   ├── 📄 led_controller.py     # LED hardware control
+│   │   └── 📄 websocket_manager.py  # WebSocket connections
 │   │
-│   ├── 📁 static/                   # 🎨 Frontend Assets
+│   ├── 📁 static/                   # Frontend Assets
 │   │   ├── 📁 css/
-│   │   │   └── 📄 ui_styles.css     # 🎨 Main stylesheet
+│   │   │   └── 📄 ui_styles.css     # Main stylesheet
 │   │   └── 📁 js/
-│   │       └── 📄 ui_logic.js       # ⚡ Frontend logic
+│   │       └── 📄 ui_logic.js       # Frontend logic
 │   │
-│   └── 📁 templates/                # 📄 HTML Templates
-│       ├── 📄 shelf_ui.html         # 🖥️ Main UI interface
-│       └── 📄 test_api.html         # 🧪 API testing tool
+│   └── 📁 templates/                # HTML Templates
+│       ├── 📄 shelf_ui.html         # Main UI interface
 │
-├── 📄 requirements.txt              # 📦 Python dependencies
-├── 📄 README.md                     # 📚 Documentation
-├── 📄 architecture.md               # 🏗️ Architecture details
-└── 📄 LED.md                        # 💡 LED implementation guide
+├── 📄 requirements.txt              # Python dependencies
+├── 📄 README.md                     # Documentation
 ```
 
 ### 4.1. Key Files Explanation
