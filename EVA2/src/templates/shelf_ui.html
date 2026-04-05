@@ -1,130 +1,160 @@
 <!DOCTYPE html>
 <html lang="th">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Shelf UI</title>
-    <!-- 1. เรียกใช้ไฟล์ CSS ภายนอก -->
-    <!-- เรียกใช้ไฟล์ CSS ภายนอก -->
     <link rel="stylesheet" href="/static/css/ui_styles.css">
 </head>
+
 <body>
-    <!-- 2. เพิ่มโครงสร้าง HTML สำหรับแสดงผล -->
-
-    <!-- View 1: หน้าสำหรับเลือกงานจากคิว -->
-    <div id="queueSelectionView" style="display: none; height: 100vh; overflow: hidden; position: relative;">
-
-        <!-- 🔽 ADD THIS ENTIRE BLOCK 🔽 -->
-        <div class="barcode-scanner-container">
-            <input type="text" id="lot-no-input" placeholder="🔍 Ready for Barcode Scanner - Scan or type Lot No.">
-            <button class="back-to-main-btn" onclick="handleLotSearch()" style="position: static; top: auto; left: auto; z-index: auto;">Find Job</button>
-        </div>
-        <!-- 🔼 END OF ADDED BLOCK 🔼 -->
-
-        <!-- แบ่งเป็น 2 ฝั่ง -->
-        <div class="queue-container" style="height: calc(100vh - 150px); overflow-y: auto;">
-            <!-- ฝั่งซ้าย: งานวาง (Place) -->
-            <div class="queue-section place-section">
-                <ul id="placeQueueContainer" class="queue-list">
-                    <!-- Place jobs will be injected here -->
-                </ul>
-            </div>
-
-            <!-- ฝั่งขวา: งานหยิบ (Pick) -->
-            <div class="queue-section pick-section">
-                <ul id="pickQueueContainer" class="queue-list">
-                    <!-- Pick jobs will be injected here -->
-                </ul>
-            </div>
+    <!-- ผืน 16:9 สำหรับสเกลทั้งก้อน -->
+    <div class="viewport-169">
+        <!-- Global Hidden Inputs (Always focusable) -->
+        <div id="global-hidden-inputs"
+            style="position: absolute; left: -9999px; top: 0; width: 0; height: 0; overflow: hidden;">
+            <input type="text" id="barcode-scanner-input" placeholder="Barcode Scanner Input">
+            <input type="text" id="debug-keyboard-input" autocomplete="off" placeholder="Debug Keyboard Input">
         </div>
 
-        <!-- เก็บ container เดิมไว้สำหรับ backward compatibility -->
-        <ul id="queueListContainer" style="display: none;">
-            <!-- Job items will be injected here by JavaScript -->
-        </ul>
+        <!-- View 1: หน้าสำหรับเลือกงานจากคิว -->
+        <div id="queueSelectionView" style="display: none; position: relative;">
 
-        <!-- Back to Main Button - ย้ายมาอยู่ด้านล่าง -->
-        <button id="backToMainBtn" class="back-to-main-btn" onclick="goBackToMain()">
-            Back
-        </button>
-    </div>
+            <!-- Shelf Title for Queue View -->
+            <h2 id="queueShelfTitle">Shelf
+            </h2>
 
-    <!-- View 2: หน้าสำหรับทำงาน (Active Job) -->
-    <main id="mainView" style="display: none; position: relative;">
-        <!-- 🔽 ADD HIDDEN INPUT FOR BARCODE SCANNER 🔽 -->
-        <input type="text" id="barcode-scanner-input" style="position: absolute; left: -9999px; opacity: 0;" placeholder="Barcode Scanner Input">
-        <!-- 🔼 END OF ADDED INPUT 🔼 -->
-        
-        <div class="main-container">
-            <!-- Shelf Panel (กลาง) -->
-            <div class="shelf-panel">
-                <h2 id="shelfTitle">Shelf</h2>
-                <div class="shelf-frame"><div class="shelf-grid" id="shelfGrid"></div></div>
+            <!-- Scanner/Search -->
+            <div class="barcode-scanner-container">
+                <input type="text" id="lot-no-input" placeholder="Scan Lot No.">
+                <button class="back-button" onclick="handleLotSearch()"
+                    style="position: static; top: auto; left: auto; z-index: auto;">Find Job</button>
             </div>
-            
-            <!-- Cell Preview Panel (ขวา) -->
-            <div class="cell-preview-container" id="cellPreviewContainer">
-                <h3>Cell Preview</h3>
-                <div class="cell-preview-content" id="cellPreviewContent">
-                    <p>Select a cell to view details</p>
+
+            <!-- แบ่งเป็น 2 ฝั่ง -->
+            <div class="queue-container">
+                <!-- ฝั่งซ้าย: งานวาง (Place) -->
+                <div class="queue-section place-section">
+                    <ul id="placeQueueContainer" class="queue-list">
+                        <!-- Place jobs will be injected here -->
+                    </ul>
+                </div>
+
+                <!-- ฝั่งขวา: งานหยิบ (Pick) -->
+                <div class="queue-section pick-section">
+                    <ul id="pickQueueContainer" class="queue-list">
+                        <!-- Pick jobs will be injected here -->
+                    </ul>
                 </div>
             </div>
+
+            <!-- เก็บ container เดิมไว้สำหรับ backward compatibility -->
+            <ul id="queueListContainer" style="display: none;">
+                <!-- Job items will be injected here by JavaScript -->
+            </ul>
         </div>
-    </main>
 
-    <!-- Back Button - Global button อยู่มุมบนซ้ายเสมอ -->
-    <button id="backToQueueBtn" class="back-to-main-btn" onclick="goBackToQueue()" style="
-        position: fixed;
-        top: 20px;
-        left: 20px;
-        background: #6c757d;
-        color: white;
-        border: none;
-        border-radius: 8px;
-        padding: 10px 20px;
-        font-size: 1em;
-        font-weight: 600;
-        cursor: pointer;
-        transition: all 0.2s;
-        z-index: 1001;
-        display: none;
-    ">
-        ← Back
-    </button>
+        <!-- View 2: หน้าสำหรับทำงาน (Active Job) -->
+        <main id="mainView" style="display: none; position: relative;">
+            <div class="main-container full-shelf-mode">
+                <!-- Shelf Panel (กลาง) -->
+                <div class="shelf-panel">
+                    <h2 id="shelfTitle">Shelf</h2>
+                    <div class="shelf-frame" id="shelfFrame">
+                        <div class="shelf-grid" id="shelfGrid"></div>
+                    </div>
+                </div>
 
-    <!-- Jobs Waiting Button - Global button อยู่มุมบนซ้าย ถัดจากปุ่ม Back -->
-    <div id="queueNotificationBtn" onclick="goToQueueSelection()" style="
-        position: fixed;
+                <!-- Cell Preview Panel (ขวา) -->
+                <div class="cell-preview-container" id="cellPreviewContainer">
+                    <h3>Cell Preview</h3>
+                    <div class="cell-preview-content" id="cellPreviewContent">
+                        <p>Select a cell to view details</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Jobs Waiting Button (ย้ายเข้าในผืน 16:9 และใช้ absolute) -->
+        <div id="queueNotificationBtn" onclick="goToQueueSelection()" style="
+        position: absolute;   /* เดิม fixed */
         top: 20px;
         left: 20px;
         background: #007bff;
         color: white;
         border: none;
-        border-radius: 8px;
-        padding: 10px 20px;
-        font-size: 1em;
-        font-weight: 600;
+        border-radius: 12px;
+        padding: 16px 28px;
+        font-size: 1.3em;
+        font-weight: 700;
         cursor: pointer;
         transition: all 0.2s;
         z-index: 1000;
         display: none;
         align-items: center;
-        gap: 8px;
+        gap: 12px;
     ">
-        <span class="queue-icon"></span>
-        <span class="queue-count-badge" id="queueCountBadge" style="
+            <span class="queue-icon"></span>
+            <span class="queue-count-badge" id="queueCountBadge" style="
             background: #dc3545;
             color: white;
             border-radius: 50%;
-            padding: 2px 8px;
-            font-size: 0.8em;
-            min-width: 20px;
+            padding: 4px 10px;
+            font-size: 0.9em;
+            min-width: 24px;
             text-align: center;
         ">0</span>
-        <span class="queue-text">Jobs Waiting</span>
-    </div>
+            <span class="queue-text">Jobs</span>
+        </div>
 
-    <!-- เรียกใช้ไฟล์ JavaScript ภายนอก (ควรวางไว้ท้าย body) -->
-    <script src="/static/js/ui_logic.js"></script>
+        <!-- Gateway Connection Status Indicator -->
+        <div id="gateway-status-container" style="
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(255, 255, 255, 0.9);
+            padding: 6px 12px;
+            border-radius: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            z-index: 1000;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.9em;
+            font-weight: 600;
+        ">
+            <span id="gateway-status-dot" style="
+                width: 10px;
+                height: 10px;
+                background-color: #6c757d;
+                border-radius: 50%;
+                display: inline-block;
+            "></span>
+            <span id="gateway-status-text">Checking...</span>
+        </div>
+
+    </div><!-- /.viewport-169 -->
+
+    <!-- Scripts -->
+    <script>
+        window.__USE_MODULES__ = true;  // สลับโหมดโหลดสคริปต์
+
+        (function boot() {
+            if (window.__USE_MODULES__) {
+                var s = document.createElement('script');
+                s.type = 'module';
+                s.src = '/static/js/app.js';
+                document.head.appendChild(s);
+            } else {
+                var s = document.createElement('script');
+                s.src = '/static/js/ui_logic_chokun.js';
+                document.head.appendChild(s);
+            }
+        })();
+
+    </script>
 </body>
+
 </html>

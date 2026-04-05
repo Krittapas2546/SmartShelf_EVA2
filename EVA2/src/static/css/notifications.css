@@ -1,0 +1,116 @@
+/* =========================
+   NOTIFICATIONS (leaned, tokenized)
+   ========================= */
+
+/* Base → success by default */
+.notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  background: var(--color-success);
+  color: var(--text-inverse);
+  padding: 15px 25px;
+  border-radius: 8px;
+  box-shadow: var(--shadow-lg);
+  font-size: 16px;
+  font-weight: 700;
+  max-width: 300px;
+  overflow-wrap: anywhere;
+  animation: slide-in .5s forwards, slide-out .5s 2.5s forwards;
+}
+
+/* Variants */
+.notification.success {
+  background: var(--color-success);
+}
+
+.notification.error {
+  background: var(--color-error);
+}
+
+.notification.warning {
+  background: var(--color-warning);
+  color: var(--gray-900);
+}
+
+.notification.info {
+  background: var(--color-info);
+}
+
+/* Helpers */
+.shake {
+  animation: shake .5s;
+}
+
+.queue-notification-btn.pulse {
+  animation: pulse-notification 2s infinite;
+}
+
+/* Animations (tokenized glows) */
+@keyframes slide-in {
+  from {
+    transform: translateX(120%)
+  }
+
+  to {
+    transform: translateX(0)
+  }
+}
+
+@keyframes slide-out {
+  from {
+    transform: translateX(0)
+  }
+
+  to {
+    transform: translateX(120%)
+  }
+}
+
+@keyframes shake {
+
+  0%,
+  100% {
+    transform: translateX(0)
+  }
+
+  10%,
+  30%,
+  50%,
+  70%,
+  90% {
+    transform: translateX(-5px)
+  }
+
+  20%,
+  40%,
+  60%,
+  80% {
+    transform: translateX(5px)
+  }
+}
+
+@keyframes pulse-notification {
+  0% {
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3)
+  }
+
+  50% {
+    box-shadow: 0 4px 25px rgba(59, 130, 246, 0.6)
+  }
+
+  100% {
+    box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3)
+  }
+}
+
+/* Motion reduce */
+@media (prefers-reduced-motion:reduce) {
+
+  .notification,
+  .shake,
+  .queue-notification-btn.pulse {
+    animation: none !important;
+  }
+}

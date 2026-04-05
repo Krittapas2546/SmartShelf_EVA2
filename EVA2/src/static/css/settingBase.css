@@ -1,0 +1,58 @@
+/* --- Base reset --- */
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--white);
+  /* เอา padding ออกเพื่อให้ผืนเต็มจอจริง ๆ */
+  padding: 0;
+  overflow: hidden;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Liberation Sans', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* --- ค่าคงที่ผืน 16:9 และสเกลแบบทนมือ --- */
+:root {
+  --base-w: 1280px;
+  --base-h: 720px;
+  --sx: calc(100vw / var(--base-w));
+  --sy: calc(100vh / var(--base-h));
+  --s: min(var(--sx), var(--sy));
+  /* ระยะ offset เพื่อให้ผืนอยู่กึ่งกลาง */
+  --ox: calc((100vw - (var(--base-w) * var(--s))) / 2);
+  --oy: calc((100vh - (var(--base-h) * var(--s))) / 2);
+}
+
+.viewport-169 {
+  position: fixed;
+  inset: 0;
+  width: 1280px;
+  height: 720px;
+  transform-origin: top left;
+  /* ขยับไปกึ่งกลาง แล้วค่อยสเกลทั้งก้อน */
+  transform: translate(var(--ox), var(--oy)) scale(var(--s));
+  will-change: transform;
+  overflow: hidden;
+}
+
+/* ความสูงหน้า Queue ให้ยึด 720px ของผืน */
+.viewport-169 #queueSelectionView {
+  height: 720px;
+}
+
+/* กันลิสต์ล้นเมื่อสเกล */
+.viewport-169 .queue-container {
+  min-height: 0;
+}
+
+/* ปุ่ม Jobs ให้อยู่ในผืน */
+.viewport-169 #queueNotificationBtn {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+}

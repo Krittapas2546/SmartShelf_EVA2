@@ -1,0 +1,185 @@
+/* =========================
+   CELL PREVIEW (leaned, tokenized)
+   ========================= */
+
+/* Wrapper */
+.cell-preview-container {
+  flex: 0 0 280px;
+  padding: 24px;
+  background: var(--bg-subtle);
+  border-radius: 16px;
+  border: 1px solid var(--border-default);
+  min-height: 400px;
+  margin-top: 37px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Optional content placeholder */
+.cell-preview-content {
+  color: var(--text-secondary);
+}
+
+/* Frame */
+.cell-preview-container .block-preview {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: stretch;
+  width: 260px !important;
+  /* height will be set by JS sizePreviewToShelf to match shelf-frame */
+  padding: 16px;
+  border: 3px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg-subtle);
+  gap: 10px;
+  overflow: hidden;
+}
+
+/* Header */
+.cell-preview-container .cell-preview-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 36px 8px 36px;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.cell-preview-container .cell-preview-header h3 {
+  margin: 0;
+  font-size: 1.35em;
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* Close button */
+.cell-preview-container .cell-preview-close {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-default);
+  color: var(--black);
+  font-size: 18px;
+  line-height: 0;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  z-index: 10;
+}
+
+.cell-preview-container .cell-preview-close:hover {
+  background: var(--bg-subtle);
+}
+
+/* Stack container (scrolling) */
+.cell-preview-container .lot-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 8px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 4px;
+  min-height: 0;
+  height: 100%;
+  /* Fill the 1fr grid row */
+  flex-grow: 1;
+  /* Touch improvements */
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.cell-preview-container .lot-stack::-webkit-scrollbar {
+  display: none;
+}
+
+/* LOT box */
+.cell-preview-container .lot-item {
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  border: 4px solid var(--border-strong);
+  border-radius: 16px;
+
+  height: var(--lot-h, 30px);
+  min-height: 30px;
+
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .08);
+  position: relative;
+  transition: height .18s ease;
+}
+
+/* Target / New / Empty states (scoped) */
+.cell-preview-container .lot-item.target-lot {
+  background: repeating-linear-gradient(135deg, var(--blue-50),
+      var(--blue-50) 10px,
+      var(--blue-100) 20px,
+      var(--blue-50) 30px);
+  border-color: var(--blue-600);
+  outline: 4px solid var(--outline-blue-18);
+}
+
+.cell-preview-container .lot-item.new-lot {
+  background: repeating-linear-gradient(135deg, var(--purple-50),
+      var(--purple-50) 10px,
+      var(--purple-100) 20px,
+      var(--purple-50) 30px);
+  border-color: var(--color-new);
+  border-style: dashed;
+  outline: 4px solid var(--outline-purple-18);
+  animation: pulse-new 2s infinite;
+}
+
+.cell-preview-container .lot-item.empty-slot {
+  background: var(--bg-subtle);
+  border-style: dashed;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* LOT text */
+.cell-preview-container .lot-name {
+  font-size: clamp(22px, 3.2vw, 26px);
+  font-weight: 800;
+  letter-spacing: .5px;
+  color: var(--black);
+  word-break: break-all;
+  line-height: 1.2;
+}
+
+.cell-preview-container .lot-name.lot-name-large {
+  font-size: 26px;
+}
+
+/* NEW badge */
+.cell-preview-container .new-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--color-new);
+  color: var(--text-inverse);
+  font-size: 8px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 9px;
+}
+
+.cell-preview-container .lot-metrics {
+  position: absolute;
+  bottom: 4px;
+  left: 4px;
+  font-size: 10px;
+  opacity: .75;
+}

@@ -1,6 +1,7 @@
+#core/pushbutton.py
 from smbus2 import SMBus
 import time
-
+# EVA2/src/core/pushbutton.py TEST
 ADDR = 0x20
 PINS = [0, 1, 2]                 # P1, P2, P3
 LABELS = ["L1B1", "L1B2", "L1B3"]  # ข้อความตอนกด

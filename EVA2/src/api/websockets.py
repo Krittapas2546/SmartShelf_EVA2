@@ -1,10 +1,15 @@
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
-from typing import List
+from typing import List, Dict, Any, Optional
 import json
+import re
 
-from core.database import DB, get_job_by_id # <-- เพิ่ม import
+from core.database import DB
+from core.lot_session import manager as lot_manager
+from core.lot_complete import complete_lot_internal
+from core.led_controller import get_current_led_state, set_led_targets_batch
+from core.logger import logger
 
-# --- Connection Manager for WebSockets ---
+# --- Connection Manager ---
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -14,131 +19,183 @@ class ConnectionManager:
         self.active_connections.append(websocket)
 
     def disconnect(self, websocket: WebSocket):
-        self.active_connections.remove(websocket)
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
 
     async def broadcast(self, message: str):
-        for connection in self.active_connections:
-            await connection.send_text(message)
+        dead: List[WebSocket] = []
+        for conn in self.active_connections:
+            try:
+                await conn.send_text(message)
+            except Exception:
+                dead.append(conn)
+        for d in dead:
+            self.disconnect(d)
 
 manager = ConnectionManager()
-router = APIRouter() # <-- สร้าง router สำหรับไฟล์นี้
+router = APIRouter()
+
+from api.dependencies import parse_position as _parse_position, build_snapshot, get_lot_payload as _entry_payload
+
+async def _broadcast(obj: Dict[str, Any]):
+    await manager.broadcast(json.dumps(obj))
+
+async def _emit_lot_required(message: str = "Please select lot first"):
+    await _broadcast({"type": "lot:required", "payload": {"message": message}})
+
+async def _confirm_and_emit(lot_no: str, level: int, block: int, position: str, source: str):
+    # informational
+    await _broadcast({"type": "button:press", "payload": {"position": position, "source": source}})
+
+    status, tgt = lot_manager.confirm(lot_no, level, block)
+
+    if status == "error":
+        payload = _entry_payload(lot_no)
+        payload.update({
+            "ok": False,
+            "reason": "wrong_position",
+            "position": position,
+            "target": f"L{tgt[0]}B{tgt[1]}" if tgt else None,
+            "done": False,
+        })
+        await _broadcast({"type": "lot:progress", "payload": payload})
+        return
+
+    if status == "ok":
+        payload = _entry_payload(lot_no)
+        payload.update({
+            "ok": True,
+            "reason": "ok",
+            "position": position,
+            "done": False,
+        })
+        await _broadcast({"type": "lot:progress", "payload": payload})
+        return
+
+    # done
+    payload = _entry_payload(lot_no)
+    payload.update({
+        "ok": True,
+        "reason": "done",
+        "position": position,
+        "done": True,
+    })
+    await _broadcast({"type": "lot:progress", "payload": payload})
+    await _broadcast({"type": "lot:completed", "payload": {"lot_no": lot_no}})
+
+    # complete to gateway + cleanup (idempotent)
+    try:
+        result = await complete_lot_internal(lot_no)
+        await _broadcast({"type": "lot:complete:result", "payload": result})
+    except Exception as e:
+        await _broadcast({"type": "lot:complete:result", "payload": {"status": "error", "message": str(e), "lot_no": lot_no}})
+
+    await _broadcast(build_snapshot())
 
 @router.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
     await manager.connect(websocket)
-    initial_state = {"type": "initial_state", "payload": DB}
-    await websocket.send_text(json.dumps(initial_state))
+    
+    # Trigger instant health check on connection (refresh)
+    # Trigger instant snapshot on connection
+    try:
+        await websocket.send_text(json.dumps(build_snapshot()))
+    except (WebSocketDisconnect, Exception):
+        manager.disconnect(websocket)
+        return
+
     try:
         while True:
-            data = await websocket.receive_text()
-            print(f"🔧 Raw WebSocket data received: {data}")
+            raw = await websocket.receive_text()
             try:
-                message = json.loads(data)
-                message_type = message.get("type")
-                payload = message.get("payload", {})
+                msg = json.loads(raw)
+            except Exception:
+                continue
+
+            msg_type = msg.get("type")
+            payload = msg.get("payload") or {}
+
+            if msg_type == "ui:request_snapshot":
+                # Just return the current authoritative local state.
+                # Redundant Gateway syncs here cause "ghost job flicker" because Gateway is slow.
+                await websocket.send_text(json.dumps(build_snapshot()))
+                continue
+
+            if msg_type == "lot:activate":
+                lot_no = payload.get("lot_no")
+                if not lot_no or lot_no not in (DB.get("lot_index", {}) or {}):
+                    await websocket.send_text(json.dumps({"type": "lot:error", "payload": {"message": "lot_no not found", "lot_no": lot_no}}))
+                    continue
+                lot_manager.activate(lot_no)
+                DB.setdefault("active_lots", set()).add(lot_no)
                 
-                print(f"📩 WebSocket received: {message_type} with payload: {payload}")
+                # --- NEW: Trigger LED for the activated lot ---
+                entry = DB.get("lot_index", {}).get(lot_no, {})
+                targets = entry.get("remaining") or entry.get("positions") or []
+                if targets:
+                    mode = entry.get("mode") or ("place" if str(entry.get("place_flg", "")) == "1" else "pick")
+                    color = "green" if mode == "place" else "blue"
+                    set_led_targets_batch(list(targets), color, clear_first=True)
+                # ----------------------------------------------
+
+                await _broadcast({"type": "lot:activated", "payload": _entry_payload(lot_no)})
+                await _broadcast(build_snapshot())
+                continue
+
+            if msg_type == "lot:cancel":
+                cur = lot_manager.active_lot
+                lot_manager.active_lot = None
+                if cur:
+                    DB.setdefault("active_lots", set()).discard(cur)
+                    # --- NEW: Clear LEDs on cancellation ---
+                    from core.led_controller import clear_all_leds
+                    clear_all_leds()
+                    # --------------------------------------
+                await _broadcast({"type": "lot:cancelled", "payload": {"lot_no": cur}})
+                await _broadcast(build_snapshot())
+                continue
+
+            # debug simulate only
+            if msg_type in ("debug:position_hit", "position_hit"):
+                pos = payload.get("position")
+                parsed = _parse_position(pos or "")
+                if not parsed:
+                    await websocket.send_text(json.dumps({"type": "lot:error", "payload": {"message": "invalid position", "position": pos}}))
+                    continue
+                if not lot_manager.active_lot:
+                    await _emit_lot_required()
+                    continue
+                L, B = parsed
+                await _confirm_and_emit(lot_manager.active_lot, L, B, f"L{L}B{B}", source="debug_ui")
+                continue
+
+            if msg_type == "led:control":
+                # payload can be {"position": "L1B1", "color": "blue"}
+                # or {"positions": ["L1B1", "L1B2"], "color": "green"}
+                # or {"targets": [{"level":1, "block":1}, ...], "color": "red"}
+                color = payload.get("color", "off")
+                clear_first = payload.get("clear_first", False)
                 
-                if message_type == "complete_job":
-                    # จัดการคำสั่ง complete job
-                    job_id = payload.get("jobId")
-                    lot_no = payload.get("lot_no")
-                    client_uuid = payload.get("uuid")
-                    
-                    print(f"🚀 Processing complete job: {job_id} for lot {lot_no}")
-                    print(f"🔍 Client UUID: {client_uuid}")
-                    
-                    job = get_job_by_id(job_id)
-                    print(f"🔍 Found job in database: {job}")
-                    
-                    if not job:
-                        print(f"❌ Job {job_id} not found in database")
-                        error_response = {
-                            "type": "job_error", 
-                            "payload": {
-                                "error": "JOB_NOT_FOUND",
-                                "message": f"Job {job_id} not found",
-                                "jobId": job_id
-                            }
-                        }
-                        await websocket.send_text(json.dumps(error_response))
-                        continue
-                        
-                    # ตรวจสอบว่า job ยังอยู่ใน queue หรือไม่
-                    if job_id not in [j.get("jobId") for j in DB["jobs"]]:
-                        print(f"⚠️ Job {job_id} has already been completed or removed from queue")
-                        warning_response = {
-                            "type": "job_warning",
-                            "payload": {
-                                "warning": "JOB_ALREADY_COMPLETED",
-                                "message": f"Job {job_id} ({lot_no}) has already been completed",
-                                "jobId": job_id,
-                                "lot_no": lot_no
-                            }
-                        }
-                        await websocket.send_text(json.dumps(warning_response))
-                        continue
-                    
-                    has_item = 1 if job["place_flg"] == "1" else 0
-                    lot_no_to_store = job["lot_no"] if has_item == 1 else None
-                    
-                    print(f"📦 Updating shelf state: Level {job['level']}, Block {job['block']}, Item: {has_item}, Lot: {lot_no_to_store}")
-                    
-                    # อัปเดต shelf_state
-                    # update_shelf_state ถูกลบออกในระบบใหม่ (ใช้ helper function อื่นแทน)
-                    
-                    # ลบงานออกจากคิว
-                    print(f"🗑️ Removing job {job_id} from queue")
-                    jobs_before = len(DB["jobs"])
-                    DB["jobs"] = [j for j in DB["jobs"] if j.get("jobId") != job_id]
-                    jobs_after = len(DB["jobs"])
-                    print(f"📋 Jobs count: {jobs_before} -> {jobs_after}")
-                    
-                    # ส่งข้อมูลกลับไปยัง clients ทั้งหมด
-                    response = {
-                        "type": "job_completed",
-                        "payload": {
-                            "completedJobId": job_id,
-                            "shelf_state": DB["shelf_state"],
-                            "lot_no": job["lot_no"],
-                            "action": "placed" if job["place_flg"] == "1" else "picked",
-                            "uuid": client_uuid
-                        }
-                    }
-                    print(f"📤 Broadcasting job_completed message: {response}")
-                    await manager.broadcast(json.dumps(response))
-                    print(f"✅ Job {job_id} completed successfully")
-                        
-                elif message_type == "job_error":
-                    # จัดการรายงานข้อผิดพลาด
-                    job_id = payload.get("jobId")
-                    error_type = payload.get("errorType")
-                    error_message = payload.get("errorMessage")
-                    
-                    print(f"🚨 Processing job error: {job_id} - {error_type}")
-                    
-                    job = get_job_by_id(job_id)
-                    if job:
-                        job["error"] = True
-                        job["errorType"] = error_type
-                        job["errorMessage"] = error_message
-                        
-                        response = {
-                            "type": "job_error",
-                            "payload": job
-                        }
-                        await manager.broadcast(json.dumps(response))
-                        print(f"🚨 Job error broadcasted for {job_id}")
-                        
-            except json.JSONDecodeError as e:
-                print(f"❌ Invalid JSON received via WebSocket: {e}")
-                print(f"❌ Raw data was: {data}")
-            except Exception as e:
-                print(f"💥 Unexpected error processing WebSocket message: {e}")
-                print(f"💥 Message type: {message_type}")
-                print(f"💥 Payload: {payload}")
-                import traceback
-                traceback.print_exc()
+                targets = []
+                if "position" in payload:
+                    targets.append(payload["position"])
+                if "positions" in payload:
+                    targets.extend(payload["positions"])
+                if "targets" in payload:
+                    targets.extend(payload["targets"])
                 
+                if targets:
+                    set_led_targets_batch(targets, color, clear_first=clear_first)
+                    await _broadcast(build_snapshot())
+                continue
+
     except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception as e:
+        # Suppress logging for common closure codes (1000: Normal, 1001: Going Away)
+        err_msg = str(e)
+        if "1001" in err_msg or "1000" in err_msg:
+            logger.info(f"WebSocket closed gracefully: {err_msg}")
+        else:
+            logger.error(f"WebSocket error: {e}")
         manager.disconnect(websocket)

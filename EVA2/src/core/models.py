@@ -161,3 +161,33 @@ class APILEDcommand(BaseModel):
         {"position": "L3B1", "r": 0, "g": 0, "b": 255}
     ])
     clear_first: Optional[bool] = Field(False, example=True)
+
+# === Telemetry Models ===
+
+class TelemetryEvent(BaseModel):
+    """Unified telemetry event model for all telemetry types"""
+    event_type: str = Field(..., example="wrong_button_press", description="Type: wrong_button_press, instruction_time, failed_send, hardware_error")
+    shelf_id: str = Field(..., example="DESI-001")
+    timestamp: str = Field(..., example="2026-01-08 10:00:00", description="Thailand local time (GMT+7) in YYYY-MM-DD HH:MM:SS format")
+    
+    # Optional fields depending on event_type
+    lot_no: Optional[str] = Field(None, example="Y531146TL.28")
+    place_flg: Optional[str] = Field(None, example="1", description="0=pick, 1=place")
+    press_count: Optional[int] = Field(None, example=3, description="For wrong_button_press")
+    status: Optional[str] = Field(None, example="complete", description="For instruction_time: complete or cancel")
+    duration_sec: Optional[float] = Field(None, example=45.5, description="For instruction_time")
+    send_count: Optional[int] = Field(None, example=2, description="For failed_send")
+    error_msg: Optional[str] = Field(None, example="I2C communication error", description="For hardware_error")
+
+class TelemetryBatchRequest(BaseModel):
+    """Batch telemetry request for sending multiple events"""
+    events: List[TelemetryEvent] = Field(..., example=[
+        {
+            "event_type": "wrong_button_press",
+            "shelf_id": "DESI-001",
+            "timestamp": "2026-01-08T10:00:00Z",
+            "lot_no": "Y531146TL.28",
+            "place_flg": "1",
+            "press_count": 3
+        }
+    ])
